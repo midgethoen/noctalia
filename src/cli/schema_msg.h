@@ -86,6 +86,10 @@ namespace noctalia::cli {
   inline constexpr std::array kMsgAnnotatePositionals{
       Positional{"path", "Image file to annotate instead of the live screen", {}, false, false, true},
   };
+  inline constexpr std::array<std::string_view, 3> kMsgAnnotatePassthroughModeChoices{"on", "off", "toggle"};
+  inline constexpr std::array kMsgAnnotatePassthroughPositionals{
+      Positional{"mode", "Defaults to toggle", kMsgAnnotatePassthroughModeChoices, false, false, false},
+  };
   inline constexpr std::array kMsgBarAutoHideSetPositionals{
       Positional{"state", {}, kMsgBarAutoHideSetStateChoices, true, false, false},
       Positional{"bar-name", {}, {}, false, false, false},
@@ -350,6 +354,17 @@ namespace noctalia::cli {
         {},
         kMsgScreenshotFlags,
         kMsgAnnotatePositionals,
+        {},
+        false
+    };
+    inline constexpr Command annotatePassthrough{
+        "annotate-passthrough",
+        "Let clicks and keys reach the apps under the live annotation overlay (on, off, or toggle); the ink stays and "
+        "Tab enters it from the overlay",
+        {},
+        {},
+        {},
+        kMsgAnnotatePassthroughPositionals,
         {},
         false
     };
@@ -952,6 +967,7 @@ namespace noctalia::cli {
 
   inline constexpr std::array kMsgSubcommands{
       msg::annotate,
+      msg::annotatePassthrough,
       msg::barAutoHideSet,
       msg::barHide,
       msg::barLayerSet,

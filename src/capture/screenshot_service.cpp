@@ -1111,6 +1111,28 @@ void ScreenshotService::registerIpc(IpcService& ipc, const ConfigService& config
     beginColorPick(*renderContext);
     return "ok\n";
   });
+
+  // Pass-through drops the overlay's keyboard focus, so this is the only way back out of it;
+  // bind it in the compositor next to the key that opens the annotator.
+  ipc.bind(noctalia::cli::msg::annotatePassthrough, [this](const std::string& args) -> std::string {
+    if (m_annotationOverlay == nullptr || !m_annotationOverlay->isActive()) {
+      return "error: no annotation overlay is active\n";
+    }
+    if (m_annotationOverlay->mode() != capture::AnnotationMode::Live) {
+      return "error: pass-through needs the live overlay (annotate without a path, before Freeze)\n";
+    }
+    const std::string mode = StringUtils::trim(args);
+    bool enabled = !m_annotationOverlay->passthrough();
+    if (mode == "on") {
+      enabled = true;
+    } else if (mode == "off") {
+      enabled = false;
+    } else if (!mode.empty() && mode != "toggle") {
+      return "error: expected on, off, or toggle\n";
+    }
+    m_annotationOverlay->setPassthrough(enabled);
+    return enabled ? "on\n" : "off\n";
+  });
 }
 
 std::expected<ext_foreign_toplevel_handle_v1*, std::string> ScreenshotService::resolveFocusedCaptureTarget() const {

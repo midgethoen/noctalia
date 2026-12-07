@@ -111,6 +111,12 @@ namespace capture {
     void cancel();
     void onOutputChange();
 
+    // Live mode only. Pointer and keyboard input reach the apps under the ink, the toolbar
+    // hides, and the ink stays. The overlay no longer hears keys, so leaving pass-through goes
+    // through the annotate-passthrough IPC command.
+    void setPassthrough(bool enabled);
+    bool passthrough() const noexcept { return m_passthrough; }
+
     bool isActive() const noexcept { return m_active; }
     AnnotationMode mode() const noexcept { return m_mode; }
     bool onPointerEvent(const PointerEvent& event);
@@ -221,6 +227,7 @@ namespace capture {
     AnnotationToolState m_tools = defaultAnnotationToolState();
     bool m_active = false;
     bool m_cursorVisible = false;
+    bool m_passthrough = false;
 
     // One gesture at a time, owned by the instance the press landed on.
     Instance* m_gestureInstance = nullptr;

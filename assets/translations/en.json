@@ -72,6 +72,7 @@
       "gradient-theme-soft": "Theme soft",
       "gradient-theme-subtle": "Theme subtle",
       "move-toolbar": "Drag to move the toolbar",
+      "passthrough": "Let clicks and keys reach the apps under the ink (Tab); come back with noctalia msg annotate-passthrough off",
       "redo": "Redo (Ctrl+Shift+Z)",
       "save": "Save the annotated image (Ctrl+S)",
       "size-decrease": "Thinner ([)",

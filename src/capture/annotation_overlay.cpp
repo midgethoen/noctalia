@@ -482,6 +482,7 @@ namespace capture {
     Button* strokeButton = nullptr;
     Button* fillButton = nullptr;
     Button* freezeButton = nullptr;
+    Button* passthroughButton = nullptr;
     Button* cursorButton = nullptr;
     Button* undoButton = nullptr;
     Button* redoButton = nullptr;
@@ -718,6 +719,7 @@ namespace capture {
     m_strokePanelOpen = false;
     m_zoomPanelOpen = false;
     m_capturePanelOpen = false;
+    m_passthrough = false;
     destroySurfaces();
     m_documents.clear();
     m_frozen.clear();
@@ -803,13 +805,16 @@ namespace capture {
           .width = 0,
           .height = 0,
           .exclusiveZone = -1,
-          .keyboard = LayerShellKeyboard::Exclusive,
+          .keyboard = m_passthrough ? LayerShellKeyboard::None : LayerShellKeyboard::Exclusive,
           .defaultWidth = static_cast<std::uint32_t>(output.logicalWidth),
           .defaultHeight = static_cast<std::uint32_t>(output.logicalHeight),
       };
 
       inst->surface = std::make_unique<LayerSurface>(*m_wayland, std::move(config));
       auto* instPtr = inst.get();
+      // Before initialize() this only records the flag; the empty input region is applied
+      // with the first commit, so a surface rebuilt mid pass-through never grabs a click.
+      inst->surface->setClickThrough(m_passthrough);
       inst->surface->setRenderContext(m_renderContext);
       inst->surface->setAnimationManager(&inst->animations);
       inst->surface->setConfigureCallback([instPtr](std::uint32_t /*width*/, std::uint32_t /*height*/) {
@@ -1125,7 +1130,7 @@ namespace capture {
     inst.dimTop = inst.dimBottom = inst.dimLeft = inst.dimRight = inst.cropFrame = nullptr;
     inst.toolbar = nullptr;
     inst.toolButtons.fill(nullptr);
-    inst.strokeButton = inst.fillButton = inst.freezeButton = inst.cursorButton = nullptr;
+    inst.strokeButton = inst.fillButton = inst.freezeButton = inst.passthroughButton = inst.cursorButton = nullptr;
     inst.cursorTooltip = nullptr;
     inst.undoButton = inst.redoButton = inst.copyButton = inst.saveButton = inst.doneButton = inst.dragHandle = nullptr;
     inst.strokeSeparator = inst.exportSeparator = nullptr;
@@ -1558,6 +1563,8 @@ namespace capture {
       inst.cursorButton->setCustomPalette(palette);
     }
     inst.freezeButton = addGhostButton("snowflake", "bar.annotate.freeze", [this] { requestFreeze(); });
+    inst.passthroughButton =
+        addGhostButton("hand-click", "bar.annotate.passthrough", [this] { setPassthrough(true); });
     inst.captureButton = addGhostButton("camera", "bar.annotate.capture", [this] { toggleCapturePanel(); });
 
     inst.exportSeparator = addSeparator();
@@ -1582,6 +1589,11 @@ namespace capture {
   void AnnotationOverlay::refreshToolbar(Instance& inst, Renderer* renderer) {
     if (inst.toolbar == nullptr) {
       return;
+    }
+    // In pass-through the whole surface ignores input, so a visible toolbar would only
+    // mislead and clutter a recording.
+    if (inst.toolbar->visible() == m_passthrough) {
+      inst.toolbar->setVisible(!m_passthrough);
     }
     const bool frozenOrImage = m_mode != AnnotationMode::Live;
     const bool imageMode = m_mode == AnnotationMode::Image;
@@ -1609,6 +1621,7 @@ namespace capture {
     }
 
     show(inst.freezeButton, m_mode == AnnotationMode::Live);
+    show(inst.passthroughButton, m_mode == AnnotationMode::Live);
     if (inst.cursorButton != nullptr) {
       const ScreenshotImage* image = screenshot(inst);
       const bool available = image != nullptr && image->canToggleCursor();
@@ -2727,6 +2740,10 @@ namespace capture {
     if (ctrl || (event.modifiers & (KeyMod::Alt | KeyMod::Super)) != 0) {
       return false;
     }
+    if (event.sym == XKB_KEY_Tab && m_mode == AnnotationMode::Live) {
+      setPassthrough(true);
+      return true;
+    }
     return handleToolKey(event.sym);
   }
 
@@ -2841,6 +2858,32 @@ namespace capture {
     }
     FreezeCallback onFreeze = m_onFreeze;
     DeferredCall::callLater([onFreeze] { onFreeze(); });
+  }
+
+  void AnnotationOverlay::setPassthrough(bool enabled) {
+    if (!m_active || m_mode != AnnotationMode::Live || m_passthrough == enabled) {
+      return;
+    }
+    // The release that would end a stroke or a text edit never arrives once the surface
+    // ignores input, so settle them now.
+    commitPendingText();
+    finishGesture();
+    m_toolbarDragInstance = nullptr;
+    m_passthrough = enabled;
+    if (enabled) {
+      // Popovers follow their flags on the next refresh; none may stay up over the apps.
+      m_strokePanelOpen = m_zoomPanelOpen = m_capturePanelOpen = m_backdropPanelOpen = false;
+      TooltipManager::instance().forceDestroy();
+    }
+    for (auto& inst : m_instances) {
+      if (inst == nullptr || inst->surface == nullptr) {
+        continue;
+      }
+      inst->surface->setClickThrough(enabled);
+      inst->surface->setKeyboardInteractivity(enabled ? LayerShellKeyboard::None : LayerShellKeyboard::Exclusive);
+      // refreshToolbar() hides or restores the toolbar on this update.
+      inst->surface->requestUpdateOnly();
+    }
   }
 
   void AnnotationOverlay::requestCaptureRegion() {
