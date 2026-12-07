@@ -3351,6 +3351,7 @@ void Bar::revealAutoHideBar(BarInstance& instance) {
   }
 
   instance.autoHideDelayTimer.stop();
+  instance.autoHideRevealTimer.stop();
   instance.ipcLayoutReleased = false;
   ++instance.autoLayerTransitionGeneration;
   instance.animations.cancelForOwner(instance.slideRoot);
@@ -3883,14 +3884,25 @@ bool Bar::onPointerEvent(const PointerEvent& event) {
     if (m_hoveredInstance != entered) {
       break;
     }
-    if (barSupportsSlideBehavior(m_hoveredInstance->barConfig) && m_hoveredInstance->sceneRoot != nullptr) {
-      revealAutoHideBar(*m_hoveredInstance);
+    if (barSupportsSlideBehavior(entered->barConfig) && entered->sceneRoot != nullptr) {
+      // A fully hidden bar reveals only once the pointer has dwelled on the edge trigger strip.
+      const auto revealDelay = std::chrono::milliseconds{entered->barConfig.autoHideRevealDelayMs};
+      if (revealDelay.count() <= 0 || entered->hideOpacity > 0.001F) {
+        revealAutoHideBar(*entered);
+      } else {
+        entered->autoHideRevealTimer.start(revealDelay, [this, entered] {
+          if (entered->pointerInside) {
+            revealAutoHideBar(*entered);
+          }
+        });
+      }
     }
     break;
   }
   case PointerEvent::Type::Leave: {
     if (m_hoveredInstance != nullptr) {
       m_hoveredInstance->pointerInside = false;
+      m_hoveredInstance->autoHideRevealTimer.stop();
       m_hoveredInstance->inputDispatcher.pointerLeave();
       updateAccordionExpansion(*m_hoveredInstance, nullptr);
       updateWidgetPeek(*m_hoveredInstance, nullptr);

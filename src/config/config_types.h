@@ -184,6 +184,7 @@ struct BarConfig {
   bool enabled = true;
   bool autoHide = false;             // slide out when the pointer leaves; reveal on edge approach
   std::int32_t autoHideDelayMs = 0;  // wait after pointer leaves before hiding; 0 hides immediately
+  std::int32_t autoHideRevealDelayMs = 0; // pointer dwell on the edge strip before revealing; 0 reveals immediately
   bool smartAutoHide = false;        // hide while the active workspace has windows; show when it is empty
   bool autoHideReserveSpace = false; // with auto_hide/smart_auto_hide: reserve layout only while the bar is visible
   bool showOnWorkspaceSwitch = true; // with auto_hide: briefly reveal when the active workspace changes
