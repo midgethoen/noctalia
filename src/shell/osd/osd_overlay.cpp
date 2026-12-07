@@ -126,7 +126,7 @@ namespace {
 
   // Base units at ui_scale=1; passive overlay (no hit targets), between bar and old OSD size.
   float horizontalCardLength(float s) {
-    return (Style::controlHeight * 6 + Style::spaceMd + Style::spaceSm + Style::spaceXs) * s;
+    return (Style::controlHeight * 9 + Style::spaceMd + Style::spaceSm + Style::spaceXs) * s;
   }
 
   // Card size and position are whole pixels; a fractional card blurs its border.
